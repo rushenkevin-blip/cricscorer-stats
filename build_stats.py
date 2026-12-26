@@ -32,6 +32,12 @@ def add_match(players, fmt, match):
             if date >= p["last"]:
                 p.update(name=name, team=team, last=date)
 
+    place = info.get("city") or info.get("venue", "")
+    year = date[:4]
+
+    def other(team):
+        return next((t for t in info.get("teams", []) if t != team), "")
+
     for inn in match.get("innings", []):
         if inn.get("super_over"):
             continue
@@ -59,8 +65,9 @@ def add_match(players, fmt, match):
             s["runs"] += runs
             s["balls"] += balls
             s["outs"] += out
-            if runs > s["hs"] or (runs == s["hs"] and not out):
+            if "hsd" not in s or runs > s["hs"] or (runs == s["hs"] and not out):
                 s["hs"], s["hsno"] = runs, not out
+                s["hsd"] = (other(inn.get("team")), place, year)
             if runs >= 100:
                 s["f100"] += 1
             elif runs >= 50:
@@ -73,6 +80,7 @@ def add_match(players, fmt, match):
             s["wkts"] += wkts
             if s["best"] is None or (wkts, -runs) > (s["best"][0], -s["best"][1]):
                 s["best"] = (wkts, runs)
+                s["bbd"] = (inn.get("team", ""), place, year)
 
 
 def ratio(a, b, k=1):
@@ -90,10 +98,12 @@ def finish(players):
                             "avg": ratio(s["runs"], s["outs"]), "sr": ratio(s["runs"], s["balls"], 100),
                             "hs": str(s["hs"]) + ("*" if s["hsno"] else ""),
                             "50": str(s["f50"]), "100": str(s["f100"])}
+                f["bat"]["hsv"], f["bat"]["hsc"], f["bat"]["hsy"] = s["hsd"]
             if s["wi"]:
                 f["bowl"] = {"m": str(s["m"]), "inn": str(s["wi"]), "wkts": str(s["wkts"]),
                              "avg": ratio(s["wruns"], s["wkts"]), "econ": ratio(s["wruns"], s["wballs"], 6),
                              "bbi": "%d/%d" % s["best"]}
+                f["bowl"]["bbv"], f["bowl"]["bbc"], f["bowl"]["bby"] = s["bbd"]
             if f:
                 stats[fmt] = f
         if stats:
